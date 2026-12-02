@@ -13,9 +13,17 @@
  */
 import fs from 'node:fs';
 import path from 'node:path';
+import { spawnSync } from 'node:child_process';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { chromium } from 'playwright';
 import { SITE_UA } from './lib/site-identity.mjs';
+
+/** Squarespace responses can exceed Node's 16 KB header cap and kill the whole generator. */
+const HEADER_FLAG = '--max-http-header-size=262144';
+if (!process.execArgv.includes(HEADER_FLAG)) {
+  const child = spawnSync(process.execPath, [HEADER_FLAG, ...process.argv.slice(1)], { stdio: 'inherit' });
+  process.exit(child.status == null ? 1 : child.status);
+}
 
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 const ROOT = path.resolve(HERE, '..');
@@ -114,13 +122,18 @@ async function openApp(browser) {
   // paced fetch in its own response shape, so the same app code runs without third-party hops.
   await page.route('https://api.allorigins.win/get?**', async (route) => {
     const target = new URL(route.request().url()).searchParams.get('url');
-    const res = await pacedFetch(target, { headers: { 'User-Agent': SITE_UA } });
+    const res = await pacedFetch(target, { headers: { 'User-Agent': SITE_UA } }).catch((e) => {
+      throw new Error(`Page fetch failed for ${target}: ${e.cause?.code || e.message}`);
+    });
     const contents = res.ok ? await res.text() : '';
     await route.fulfill({ status: res.ok ? 200 : res.status, contentType: 'application/json', body: JSON.stringify({ contents }) });
   });
   // The app's direct page fetches (e.g. Blog Posts' live HTML) go through the same paced fetch.
   await page.route(/^https:\/\/www\.alanranger\.com\//, async (route) => {
-    const res = await pacedFetch(route.request().url(), { headers: { 'User-Agent': SITE_UA } });
+    const pageUrl = route.request().url();
+    const res = await pacedFetch(pageUrl, { headers: { 'User-Agent': SITE_UA } }).catch((e) => {
+      throw new Error(`Page fetch failed for ${pageUrl}: ${e.cause?.code || e.message}`);
+    });
     await route.fulfill({ status: res.status, contentType: res.headers.get('content-type') || 'text/html', body: await res.text() });
   });
   // The app's run report to AI GEO Audit is recorded, never sent, from app-cli runs.

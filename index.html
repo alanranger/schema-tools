@@ -12989,6 +12989,15 @@
     return map ? (map[normalizeUrl(productUrl)] || null) : null;
   }
 
+  /** The product page's own reviews: 4–5 stars, newest five, body trimmed to 300 characters. */
+  function eventReviewSnippets(reviews) {
+    return [].concat(reviews || [])
+      .filter((r) => { const v = parseFloat(r?.reviewRating?.ratingValue || 0); return v >= 4 && v <= 5 && String(r?.reviewBody || '').trim(); })
+      .sort((a, b) => String(b.datePublished || '').localeCompare(String(a.datePublished || '')))
+      .slice(0, 5)
+      .map((r) => ({ ...r, reviewBody: r.reviewBody.length > 300 ? `${r.reviewBody.substring(0, 297)}...` : r.reviewBody }));
+  }
+
   /** The desktop app reads the shared 04; the CLI hands in the run's own copy before generating. */
   async function loadProduct04Reviews() {
     if (window.product04Reviews || !window.electronAPI?.readFile) return;
@@ -15051,8 +15060,14 @@
       }
 
       // Phase 4: Review Enrichment (if enabled)
-      // Always add reviews if available (user confirmed: "there should be reviews for everything")
-      if (includeReviews && reviewData && reviewData.reviewCount >= 1) {
+      // The published product schema (04) wins, even when the review CSV did not match this product.
+      const set04First = productUrl ? product04ReviewSet(productUrl) : null;
+      if (includeReviews && set04First && set04First.aggregateRating) {
+        stats.aggregateRatingsAdded++;
+        eventSchema.aggregateRating = set04First.aggregateRating;
+        eventSchema.review = eventReviewSnippets(set04First.review);
+        stats.reviewSnippetsAdded += eventSchema.review.length;
+      } else if (includeReviews && reviewData && reviewData.reviewCount >= 1) {
         stats.aggregateRatingsAdded++;
         eventSchema.aggregateRating = {
           "@type": "AggregateRating",
@@ -15073,16 +15088,7 @@
         // Enhanced matching: use same logic as findReviewData for consistency
         // Claude 3 Nov (11): a product in the published product schema (04) gives its own review set — the same
         // reviews the product page publishes — so an event never lists more (or other) reviews than its product.
-        const set04 = productUrl ? product04ReviewSet(productUrl) : null;
-        if (set04) {
-          if (set04.aggregateRating) eventSchema.aggregateRating = set04.aggregateRating;
-          eventSchema.review = set04.review
-            .filter((r) => { const v = parseFloat(r?.reviewRating?.ratingValue || 0); return v >= 4 && v <= 5 && String(r?.reviewBody || '').trim(); })
-            .sort((a, b) => String(b.datePublished || '').localeCompare(String(a.datePublished || '')))
-            .slice(0, 5)
-            .map((r) => ({ ...r, reviewBody: r.reviewBody.length > 300 ? `${r.reviewBody.substring(0, 297)}...` : r.reviewBody }));
-          stats.reviewSnippetsAdded += eventSchema.review.length;
-        } else if (reviewsData && productUrl) {
+        if (reviewsData && productUrl) {
           const productSlug = normalizeUrl(productUrl).split('/').pop() || '';
           const productReviews = reviewsData.filter(r => {
             // Try multiple ways to match product URL (same logic as buildReviewsDict and findReviewData)
