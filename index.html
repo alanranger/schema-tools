@@ -20404,30 +20404,62 @@ ${minifiedJson}
     }
   }
 
-  const LANDING_HOSTED_PATHS = [
-    '/about-alan-ranger', '/academy/login', '/awards-and-qualifications',
-    '/batsford-arboretum-photography', '/beginners-photography-classes',
-    '/beginners-portrait-photography-course', '/bluebell-woods-near-me',
-    '/contact-us-alan-ranger-photography', '/copyright-policy-alan-ranger',
-    '/corporate-photography-training', '/course-finder-photography-classes-near-me',
-    '/data-privacy-policy', '/fine-art-prints', '/free-online-photography-course',
-    '/free-photography-tips', '/gallery-image-portfolios', '/help-portrait-uk-coventry',
-    '/help-site-map', '/hire-a-professional-photographer-in-coventry', '/home',
-    '/jaguar-land-rover-els', '/landscape-photography-workshops', '/my-ethical-policy',
-    '/newsletter-signup-form', '/outdoor-photography-exposure-calculator',
-    '/photo-editing-course-coventry', '/photography-courses-coventry',
-    '/photography-equipment-recommendations', '/photography-gift-vouchers',
-    '/photography-lessons-online-121', '/photography-mentoring-online-assignments',
-    '/photography-payment-plan', '/photography-services-near-me',
-    '/photography-special-offers', '/photography-tuition-services',
-    '/photography-workshops', '/photography-workshops-near-me',
-    '/private-photography-lessons', '/professional-commercial-photographer-coventry',
-    '/professional-photographer-near-me', '/property-photographer-coventry',
-    '/rps-courses-mentoring-distinctions', '/schedule-an-appointment',
-    '/terms-and-conditions', '/testimonials-customer-reviews',
-    '/website-cookie-policy', '/website-terms-and-conditions',
-    '/which-photography-style-is-right-for-you'
-  ];
+  const LANDING_PAGES_REPO_PATH = 'G:\\Dropbox\\alan ranger photography\\Website Code\\Schema Tools\\alanranger-schema\\landings-pages.json';
+  const LANDING_PAGES_HOSTED_URL = 'https://schema.alanranger.com/landings-pages.json';
+  let LANDING_HOSTED_PATHS = [];
+  window.LANDING_HOSTED_PATHS = LANDING_HOSTED_PATHS;
+  let landingPagesLoaded = false;
+
+  async function readLandingPagesJson() {
+    if (window.electronAPI && window.electronAPI.readFile) {
+      try {
+        const res = await window.electronAPI.readFile(LANDING_PAGES_REPO_PATH);
+        const parsed = JSON.parse(res && res.content != null ? res.content : res);
+        if (Array.isArray(parsed.paths) && parsed.paths.length) return parsed.paths;
+      } catch (e) {
+        addLandingDebugLog('landings-pages.json not readable locally: ' + (e.message || e));
+      }
+    }
+    try {
+      const res = await fetch(LANDING_PAGES_HOSTED_URL, { cache: 'no-store' });
+      if (res.ok) {
+        const parsed = await res.json();
+        if (Array.isArray(parsed.paths) && parsed.paths.length) return parsed.paths;
+      }
+    } catch (e) {
+      addLandingDebugLog('landings-pages.json not readable from host: ' + (e.message || e));
+    }
+    return null;
+  }
+
+  async function persistLandingPagesList() {
+    const json = JSON.stringify({ paths: LANDING_HOSTED_PATHS.slice() }, null, 2);
+    if (window.electronAPI && window.electronAPI.writeFile) {
+      await window.electronAPI.writeFile(LANDING_PAGES_REPO_PATH, json);
+    }
+  }
+
+  async function loadLandingPagesList() {
+    if (landingPagesLoaded && LANDING_HOSTED_PATHS.length) return LANDING_HOSTED_PATHS;
+    const paths = await readLandingPagesJson();
+    LANDING_HOSTED_PATHS.splice(0, LANDING_HOSTED_PATHS.length, ...(paths || []));
+    landingPagesLoaded = true;
+    if (!LANDING_HOSTED_PATHS.length) {
+      addLandingDebugLog('⚠️ landings-pages.json is empty or missing — generate a landing to add paths');
+    }
+    return LANDING_HOSTED_PATHS;
+  }
+
+  async function ensureLandingPathInList(pageUrl) {
+    await loadLandingPagesList();
+    const p = landingPathFromUrl(pageUrl);
+    if (!p || LANDING_HOSTED_PATHS.includes(p)) return false;
+    LANDING_HOSTED_PATHS.push(p);
+    LANDING_HOSTED_PATHS.sort();
+    await persistLandingPagesList();
+    addLandingDebugLog('➕ Added ' + p + ' to landings-pages.json');
+    return true;
+  }
 
   function landingPathFromUrl(pageUrl) {
     try {
@@ -20446,6 +20478,7 @@ ${minifiedJson}
   }
 
   async function writeLandingsManifest() {
+    await loadLandingPagesList();
     const pages = {};
     LANDING_HOSTED_PATHS.forEach((p) => {
       const file = landingHostedFileName('https://www.alanranger.com' + (p === '/home' ? '/home' : p));
@@ -20536,6 +20569,7 @@ ${minifiedJson}
 
   async function saveLandingHostedJson(pageUrl, schema) {
     if (!schema) return;
+    await ensureLandingPathInList(pageUrl);
     const fileName = landingHostedFileName(pageUrl);
     const json = JSON.stringify(schema, null, 2);
     const outPath = 'G:\\Dropbox\\alan ranger photography\\Website Code\\alan-shared-resources\\outputs\\schema\\landings\\' + fileName;
@@ -20555,6 +20589,7 @@ ${minifiedJson}
     if (btn) btn.disabled = true;
     if (gen) gen.disabled = true;
     if (deploy) deploy.disabled = true;
+    await loadLandingPagesList();
     addLandingDebugLog('Regenerate all: ' + LANDING_HOSTED_PATHS.length + ' pages');
     try {
       for (let i = 0; i < LANDING_HOSTED_PATHS.length; i++) {
@@ -20587,20 +20622,52 @@ ${minifiedJson}
     const deploy = document.getElementById('deployLandingBtn');
     if (deploy) deploy.disabled = true;
     try {
+      await loadLandingPagesList();
+      await persistLandingPagesList();
+      await writeLandingsManifest();
       const files = [];
+      const uploadedLanding = [];
       for (const p of LANDING_HOSTED_PATHS) {
         const fileName = landingHostedFileName('https://www.alanranger.com' + (p === '/home' ? '/home' : p));
+        const exists = window.electronAPI.checkFileExists
+          ? await window.electronAPI.checkFileExists(fileName)
+          : false;
+        if (!exists) {
+          addLandingDebugLog('⚠️ Listed in landings-pages.json but no local file: ' + fileName);
+          continue;
+        }
         const text = await window.electronAPI.readSchemaFile(fileName);
-        if (text) files.push({ fileName, jsonContent: text });
+        if (text) {
+          files.push({ fileName, jsonContent: text });
+          uploadedLanding.push(fileName);
+        }
       }
-      const manifest = await window.electronAPI.readSchemaFile('landings-manifest.json');
-      if (manifest) files.push({ fileName: 'landings-manifest.json', jsonContent: manifest });
-      const loader = await window.electronAPI.readSchemaFile('loaders/landing-page-loader.js');
-      if (loader) files.push({ fileName: 'loaders/landing-page-loader.js', jsonContent: loader });
-      addLandingDebugLog('Deploying ' + files.length + ' landing files...');
+      const extraNames = ['landings-pages.json', 'landings-manifest.json', 'loaders/landing-page-loader.js'];
+      for (const extra of extraNames) {
+        const exists = window.electronAPI.checkFileExists
+          ? await window.electronAPI.checkFileExists(extra)
+          : false;
+        if (!exists) continue;
+        const text = await window.electronAPI.readSchemaFile(extra);
+        if (text) files.push({ fileName: extra, jsonContent: text });
+      }
+      const uploadedNames = files.map((f) => f.fileName);
+      const localLanding = window.electronAPI.listLandingSchemaFiles
+        ? await window.electronAPI.listLandingSchemaFiles()
+        : [];
+      const skipped = (localLanding || []).filter((n) => !uploadedNames.includes(n));
+      addLandingDebugLog('Uploading ' + files.length + ' files:');
+      uploadedNames.forEach((n) => addLandingDebugLog('  • ' + n));
+      if (skipped.length) {
+        skipped.forEach((n) => addLandingDebugLog('⚠️ NOT deployed (not in landings-pages.json): ' + n));
+      }
       const result = await window.electronAPI.batchDeploySchemas(files);
       addLandingDebugLog('✅ ' + (result && result.message ? result.message : 'Deployed'));
-      alert('Landing JSON and loader deployed. Pages stay unchanged until the one-line loader is in the header.');
+      let alertMsg = 'Landing deploy: ' + files.length + ' files\n\nUploaded:\n' + uploadedNames.join('\n');
+      if (skipped.length) {
+        alertMsg += '\n\nWARNING — locally generated landing files were NOT deployed:\n' + skipped.join('\n');
+      }
+      alert(alertMsg);
     } catch (err) {
       addLandingDebugLog('❌ Deploy failed: ' + (err && err.message ? err.message : err));
       alert('Landing deploy failed: ' + (err && err.message ? err.message : err));

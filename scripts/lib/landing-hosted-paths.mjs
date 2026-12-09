@@ -1,54 +1,22 @@
-/** 48 landing paths that currently carry a page-header paste. */
-export const LANDING_HOSTED_PATHS = [
-  '/about-alan-ranger',
-  '/academy/login',
-  '/awards-and-qualifications',
-  '/batsford-arboretum-photography',
-  '/beginners-photography-classes',
-  '/beginners-portrait-photography-course',
-  '/bluebell-woods-near-me',
-  '/contact-us-alan-ranger-photography',
-  '/copyright-policy-alan-ranger',
-  '/corporate-photography-training',
-  '/course-finder-photography-classes-near-me',
-  '/data-privacy-policy',
-  '/fine-art-prints',
-  '/free-online-photography-course',
-  '/free-photography-tips',
-  '/gallery-image-portfolios',
-  '/help-portrait-uk-coventry',
-  '/help-site-map',
-  '/hire-a-professional-photographer-in-coventry',
-  '/home',
-  '/jaguar-land-rover-els',
-  '/landscape-photography-workshops',
-  '/my-ethical-policy',
-  '/newsletter-signup-form',
-  '/outdoor-photography-exposure-calculator',
-  '/photo-editing-course-coventry',
-  '/photography-courses-coventry',
-  '/photography-equipment-recommendations',
-  '/photography-gift-vouchers',
-  '/photography-lessons-online-121',
-  '/photography-mentoring-online-assignments',
-  '/photography-payment-plan',
-  '/photography-services-near-me',
-  '/photography-special-offers',
-  '/photography-tuition-services',
-  '/photography-workshops',
-  '/photography-workshops-near-me',
-  '/private-photography-lessons',
-  '/professional-commercial-photographer-coventry',
-  '/professional-photographer-near-me',
-  '/property-photographer-coventry',
-  '/rps-courses-mentoring-distinctions',
-  '/schedule-an-appointment',
-  '/terms-and-conditions',
-  '/testimonials-customer-reviews',
-  '/website-cookie-policy',
-  '/website-terms-and-conditions',
-  '/which-photography-style-is-right-for-you'
-];
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const LANDING_PAGES_FILE = path.resolve(
+  path.dirname(fileURLToPath(import.meta.url)),
+  '../../alanranger-schema/landings-pages.json'
+);
+
+function loadLandingHostedPaths() {
+  const raw = JSON.parse(fs.readFileSync(LANDING_PAGES_FILE, 'utf8'));
+  if (!Array.isArray(raw.paths) || !raw.paths.length) {
+    throw new Error(`landings-pages.json has no paths: ${LANDING_PAGES_FILE}`);
+  }
+  return raw.paths.slice();
+}
+
+/** Landing paths from alanranger-schema/landings-pages.json (not a hard-coded list). */
+export const LANDING_HOSTED_PATHS = loadLandingHostedPaths();
 
 export const LANDING_FAQ_EXPECT_ZERO = [
   '/awards-and-qualifications',

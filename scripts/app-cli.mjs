@@ -71,6 +71,19 @@ const API = {
   writeFile: (p, content) => { writeOut(mirror(p), content); return { success: true }; },
   readSchemaFile: (name) => { const c = readFirst(repoMirror(name), path.join(REPO, name)); if (c == null) throw new Error(`Schema file not found: ${name}`); return c; },
   checkFileExists: (name) => fs.existsSync(repoMirror(name)) || fs.existsSync(path.join(REPO, name)),
+  listLandingSchemaFiles: () => {
+    const names = new Set();
+    const addFrom = (dir) => {
+      if (!fs.existsSync(dir)) return;
+      for (const f of fs.readdirSync(dir)) {
+        if (f.endsWith('_landing_schema.json')) names.add(f);
+      }
+    };
+    addFrom(path.join(OUT, 'alanranger-schema'));
+    addFrom(REPO);
+    addFrom(path.join(OUT, 'alan-shared-resources', 'outputs', 'schema', 'landings'));
+    return [...names].sort();
+  },
   saveAndDeploySchema: (name, json) => { writeOut(repoMirror(name), json); return { success: true, message: 'app-cli: written to --out (no git)', filePath: repoMirror(name) }; },
   saveSchemaToOutputs: (name, json) => { writeOut(path.join(OUT, 'alan-shared-resources', 'outputs', 'schema', name), json); return { success: true }; },
   batchDeploySchemas: async (files, options = {}) => {
@@ -235,10 +248,29 @@ const COMMANDS = {
     // Selling pages take offers/ratings from this run's products (D) and review file (C) (Claude/Alan 3 Nov, 10).
     const sources = { productsDir: arg('--products') || null, reviewsCsv: arg('--reviews') || null };
     await page.evaluate((s) => { window.__LANDING_SOURCES = s; }, sources);
+    await page.evaluate(() => loadLandingPagesList());
     if (only) await page.evaluate((list) => { LANDING_HOSTED_PATHS.splice(0, LANDING_HOSTED_PATHS.length, ...list); }, only.split(','));
     await page.evaluate(() => regenerateAllLandingPages());
     await page.evaluate(() => deployLandingHostedSchemas());
     return page.evaluate(() => String(landingDebugLog || '').split('\n').slice(-8).join('\n'));
+  },
+  'landing-one': async (page) => {
+    const p = arg('--path') || '/photo-critique-online';
+    const url = p === '/home' ? 'https://www.alanranger.com/home' : `https://www.alanranger.com${p}`;
+    await page.waitForFunction(() => typeof window.generateLandingSchema === 'function', null, { timeout: 60000 });
+    await page.evaluate(() => loadLandingPagesList());
+    await page.evaluate(async (url) => {
+      ['landingPageUrl', 'landingPageUrlFinal'].forEach((id) => {
+        const input = document.getElementById(id);
+        if (input) input.value = url;
+      });
+      await scanLandingPageMetadata();
+      await generateLandingSchema();
+    }, url);
+    if (process.argv.includes('--deploy')) {
+      await page.evaluate(() => deployLandingHostedSchemas());
+    }
+    return page.evaluate(() => String(landingDebugLog || '').split('\n').slice(-24).join('\n'));
   }
 };
 

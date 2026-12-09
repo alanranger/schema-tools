@@ -1,5 +1,8 @@
 export function classifySchemaFile(name) {
   const n = String(name || "");
+  if (/_landing_schema\.json$/i.test(n) || /^landings-(manifest|pages)\.json$/i.test(n) || /landing-page-loader\.js$/i.test(n)) {
+    return "landing";
+  }
   if (/_event_(schema|faq)\.json$/i.test(n)) return "event";
   if (/blog-schema\.json$/i.test(n) || /_(blogposting|breadcrumb|howto)\.json$/i.test(n)) return "blog";
   if (/_schema\.json$/i.test(n) || /products-manifest\.json$/i.test(n) || /_(faq|image)\.json$/i.test(n)) {
@@ -10,6 +13,7 @@ export function classifySchemaFile(name) {
 
 function deployLabel(kinds) {
   const core = ["product", "event", "blog"].filter((k) => kinds.has(k));
+  if (!core.length && kinds.has("landing")) return "landing";
   if (!core.length && kinds.has("other")) return "schema";
   return core.join("/") || "schema";
 }
@@ -23,6 +27,7 @@ export function deployCommitMessage(fileNames, deletedFileNames, options = {}) {
   if (options.cleanupEventSchemas) kinds.add("event");
   if (options.cleanupProductSchemas) kinds.add("product");
   const label = deployLabel(kinds);
+  if (!deleted.length && label === "landing") return `Landing deploy: ${written.length} files`;
   if (!deleted.length) return `Update ${written.length} ${label} schema files`;
   const delCounts = {};
   deleted.forEach((f) => {

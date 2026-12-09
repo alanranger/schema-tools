@@ -722,6 +722,25 @@ ipcMain.handle('check-file-exists', async (event, fileName) => {
   }
 });
 
+ipcMain.handle('list-landing-schema-files', async () => {
+  const names = new Set();
+  const isBuiltApp = __dirname.includes('AppData') || __dirname.includes('SchemaTools-win32-x64');
+  const projectRoot = isBuiltApp
+    ? 'G:\\Dropbox\\alan ranger photography\\Website Code\\Schema Tools'
+    : __dirname;
+  const dirs = [
+    path.join(projectRoot, 'alanranger-schema'),
+    path.join(projectRoot, '..', 'alan-shared-resources', 'outputs', 'schema', 'landings')
+  ];
+  for (const dir of dirs) {
+    if (!fs.existsSync(dir)) continue;
+    for (const name of fs.readdirSync(dir)) {
+      if (name.endsWith('_landing_schema.json')) names.add(name);
+    }
+  }
+  return [...names].sort();
+});
+
 // IPC handler for deleting a schema file from GitHub (single file)
 ipcMain.handle('delete-schema-file', async (event, fileName) => {
   return new Promise((resolve, reject) => {

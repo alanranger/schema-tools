@@ -14,6 +14,7 @@ contextBridge.exposeInMainWorld('electronAPI', {
   batchDeploySchemas: (files, options = {}) => ipcRenderer.invoke('batch-deploy-schemas', { files, options }),
   readSchemaFile: (fileName) => ipcRenderer.invoke('read-schema-file', fileName),
   checkFileExists: (fileName) => ipcRenderer.invoke('check-file-exists', fileName),
+  listLandingSchemaFiles: () => ipcRenderer.invoke('list-landing-schema-files'),
   deleteSchemaFile: (fileName) => ipcRenderer.invoke('delete-schema-file', fileName),
   batchDeleteSchemaFiles: (fileNames) => ipcRenderer.invoke('batch-delete-schema-files', fileNames),
   readFile: (filePath) => ipcRenderer.invoke('read-file', filePath),
