@@ -85,6 +85,11 @@ export async function buildBlocksCss({ out, previous = out, htmlDir, scope = 'ri
   const manifest = { content: hash, scope, pages_read: pages.length, styled_blocks_on_site: all.length, blocks_in_file: blocks.length, unique_groups: groups.length,
     pages_in_file: new Set(blocks.map((b) => b.url)).size, damaged_fixed: blocks.filter((b) => b.stripped).map((b) => ({ key: b.key, source: b.source })), unconfirmed, notes: built.notes };
   fs.writeFileSync(path.join(dir, 'blocks-manifest.json'), `${JSON.stringify(manifest, null, 1)}\n`);
+  const loaderPath = path.join(out, 'loaders', 'blocks-css.js');
+  if (fs.existsSync(loaderPath)) {
+    const stamped = fs.readFileSync(loaderPath, 'utf8').replace(/var FALLBACK = "[^"]+";/, `var FALLBACK = "${hash}";`);
+    fs.writeFileSync(loaderPath, stamped);
+  }
   return { ...manifest, bytes: Buffer.byteLength(css), gzip_bytes: zlib.gzipSync(css).length, clashes: findClashes(blocks) };
 }
 
