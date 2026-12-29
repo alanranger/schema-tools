@@ -18674,16 +18674,33 @@ ${minifiedJson}
 
   // Landing pages that are a Course, not a Service (Alan 2026-10-26: Academy page).
   // The Course replaces the Service node and carries its rating + reviews.
+  const ACADEMY_PRICING_URL = 'https://alanranger-modules.vercel.app/api/academy/pricing';
   const LANDING_COURSE_PAGES = {
     '/free-online-photography-course': {
       educationalLevel: 'Beginner to Advanced',
-      courseWorkload: 'PT15H',
-      offers: [
-        { name: '14-day free trial', category: 'Free', price: '0' },
-        { name: 'Annual membership', category: 'Subscription', price: '79.00', billingDuration: 'P1Y' }
-      ]
+      courseWorkload: 'PT15H'
     }
   };
+
+  async function fetchAcademyPricingForSchema() {
+    try {
+      const res = await fetch(ACADEMY_PRICING_URL, { cache: 'no-store' });
+      if (res.ok) return await res.json();
+    } catch (e) { /* offline / CORS — fall back below */ }
+    return null;
+  }
+
+  function buildAcademyCourseOffersFromPricing(pricing) {
+    const trialDays = pricing?.trial?.days ?? 14;
+    const trialPrice = String(pricing?.trial?.gbp ?? 0);
+    const monthlyPrice = Number(pricing?.monthly?.gbp ?? 8.99).toFixed(2);
+    const annualPrice = Number(pricing?.annual?.gbp ?? 79).toFixed(2);
+    return [
+      { name: `${trialDays}-day free trial`, category: 'Free', price: trialPrice },
+      { name: 'Monthly membership', category: 'Subscription', price: monthlyPrice, billingDuration: 1, unitCode: 'MON' },
+      { name: 'Annual membership', category: 'Subscription', price: annualPrice, billingDuration: 'P1Y', unitCode: 'ANN' }
+    ];
+  }
 
   function landingCoursePageConfig(pageUrl) {
     try {
@@ -18725,13 +18742,16 @@ ${minifiedJson}
       availability: 'https://schema.org/InStock',
       url: pageUrl
     };
-    if (offer.billingDuration) {
+    if (offer.billingDuration != null || offer.unitCode) {
       out.priceSpecification = {
         '@type': 'UnitPriceSpecification',
         price: offer.price,
         priceCurrency: 'GBP',
-        billingDuration: offer.billingDuration
+        billingDuration: offer.billingDuration != null ? offer.billingDuration : undefined,
+        unitCode: offer.unitCode || undefined
       };
+      if (out.priceSpecification.billingDuration == null) delete out.priceSpecification.billingDuration;
+      if (!out.priceSpecification.unitCode) delete out.priceSpecification.unitCode;
     }
     return out;
   }
@@ -18757,7 +18777,7 @@ ${minifiedJson}
         courseWorkload: cfg.courseWorkload,
         instructor: { '@id': 'https://www.alanranger.com/#person' }
       }],
-      offers: cfg.offers.map((o) => landingBuildCourseOffer(o, pageUrl))
+      offers: (cfg.offers || []).map((o) => landingBuildCourseOffer(o, pageUrl))
     };
     if (!course.image) delete course.image;
     if (ratedSource?.aggregateRating) course.aggregateRating = ratedSource.aggregateRating;
@@ -18768,8 +18788,8 @@ ${minifiedJson}
   // Swap the Service node for a Course on configured URLs. Rating/reviews come from the
   // generated graph first, then the page's live schema (so a re-run after the Course is
   // published still keeps them even though 'Course' is not a selectable landing type).
-  function applyLandingCourseOverride(finalSchema, pageUrl, existingSchemas, fallback = {}) {
-    const cfg = landingCoursePageConfig(pageUrl);
+  function applyLandingCourseOverride(finalSchema, pageUrl, existingSchemas, fallback = {}, cfgOverride = null) {
+    const cfg = cfgOverride || landingCoursePageConfig(pageUrl);
     if (!cfg || !Array.isArray(finalSchema?.['@graph'])) return finalSchema;
     const base = String(pageUrl).trim().replace(/\/+$/, '');
     const graph = finalSchema['@graph'];
@@ -19451,7 +19471,12 @@ ${minifiedJson}
       finalSchema = normalizeLandingSchemaOutput(finalSchema, selectedTypes, url, landingLiveMeta);
       finalSchema = await applyLandingLiveSources(finalSchema, url, landingPageHtml, landingLiveMeta?.title || title);
       if (landingCoursePageConfig(url)) {
-        finalSchema = applyLandingCourseOverride(finalSchema, url, existingSchemas, { title, description: finalDescription });
+        let courseCfg = landingCoursePageConfig(url);
+        if (courseCfg && !courseCfg.offers) {
+          const pricing = await fetchAcademyPricingForSchema();
+          courseCfg = { ...courseCfg, offers: buildAcademyCourseOffersFromPricing(pricing) };
+        }
+        finalSchema = applyLandingCourseOverride(finalSchema, url, existingSchemas, { title, description: finalDescription }, courseCfg);
         const courseNode = landingFindGraphNode(finalSchema, 'Course');
         addLandingDebugLog(courseNode?.aggregateRating
           ? '✅ Course page: Service replaced by Course (CourseInstance, offers, rating + reviews carried)'
