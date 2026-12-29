@@ -18684,10 +18684,22 @@ ${minifiedJson}
 
   async function fetchAcademyPricingForSchema() {
     try {
-      const res = await fetch(ACADEMY_PRICING_URL, { cache: 'no-store' });
-      if (res.ok) return await res.json();
-    } catch (e) { /* offline / CORS — fall back below */ }
-    return null;
+      const res = await fetch(ACADEMY_PRICING_URL, { cache: 'no-store', headers: { Accept: 'application/json' } });
+      const ct = (res.headers.get('content-type') || '').toLowerCase();
+      if (!res.ok) {
+        return { pricing: null, source: 'fallback academy-pricing defaults', error: 'API HTTP ' + res.status };
+      }
+      if (!ct.includes('application/json')) {
+        return { pricing: null, source: 'fallback academy-pricing defaults', error: 'API content-type ' + ct };
+      }
+      const pricing = await res.json();
+      if (pricing?.monthly?.gbp == null) {
+        return { pricing, source: 'fallback academy-pricing defaults', error: 'API JSON missing monthly.gbp' };
+      }
+      return { pricing, source: 'API ' + ACADEMY_PRICING_URL, error: null };
+    } catch (e) {
+      return { pricing: null, source: 'fallback academy-pricing defaults', error: String(e && e.message ? e.message : e) };
+    }
   }
 
   function buildAcademyCourseOffersFromPricing(pricing) {
@@ -19471,11 +19483,15 @@ ${minifiedJson}
       finalSchema = normalizeLandingSchemaOutput(finalSchema, selectedTypes, url, landingLiveMeta);
       finalSchema = await applyLandingLiveSources(finalSchema, url, landingPageHtml, landingLiveMeta?.title || title);
       if (landingCoursePageConfig(url)) {
-        let courseCfg = landingCoursePageConfig(url);
-        if (courseCfg && !courseCfg.offers) {
-          const pricing = await fetchAcademyPricingForSchema();
-          courseCfg = { ...courseCfg, offers: buildAcademyCourseOffersFromPricing(pricing) };
+        const priced = await fetchAcademyPricingForSchema();
+        const offers = buildAcademyCourseOffersFromPricing(priced.pricing);
+        const monthlyOk = offers.some((o) => /monthly/i.test(String(o.name || '')));
+        if (offers.length !== 3 || !monthlyOk) {
+          addLandingDebugLog('❌ Course offers must be trial + monthly + annual — not saving this page. ' + (priced.error || priced.source));
+          throw new Error('Course offers missing Monthly membership');
         }
+        addLandingDebugLog((priced.error ? '⚠️ ' : '✅ ') + 'Course offers: 3 (trial / monthly £' + offers[1].price + ' / annual) from ' + priced.source + (priced.error ? ' [' + priced.error + ']' : ''));
+        const courseCfg = { ...landingCoursePageConfig(url), offers };
         finalSchema = applyLandingCourseOverride(finalSchema, url, existingSchemas, { title, description: finalDescription }, courseCfg);
         const courseNode = landingFindGraphNode(finalSchema, 'Course');
         addLandingDebugLog(courseNode?.aggregateRating

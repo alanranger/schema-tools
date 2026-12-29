@@ -23,8 +23,9 @@ const faq = graph.find((n) => n && n['@type'] === 'FAQPage');
 const faqBefore = faq ? JSON.stringify(faq) : null;
 const offersBefore = JSON.stringify(course.offers || []);
 
-const pricing = await fetchAcademyPricing();
-course.offers = buildAcademyCourseOffers(pricing, PAGE_URL);
+const priced = await fetchAcademyPricing();
+if (!priced?.pricing) throw new Error(`pricing unavailable: ${priced?.error || 'unknown'}`);
+course.offers = buildAcademyCourseOffers(priced.pricing, PAGE_URL);
 
 const faqAfter = faq ? JSON.stringify(faq) : null;
 if (faqBefore !== faqAfter) throw new Error('FAQPage changed — aborting');
@@ -33,7 +34,9 @@ fs.writeFileSync(FILE, `${JSON.stringify(doc, null, 2)}\n`);
 
 console.log(JSON.stringify({
   pricingUrl: 'https://alanranger-modules.vercel.app/api/academy/pricing',
-  pricingOk: !!pricing,
+  pricingSource: priced.source,
+  pricingError: priced.error,
+  pricingOk: !priced.error,
   offersBefore: JSON.parse(offersBefore),
   offersAfter: course.offers,
   faqUnchanged: true,

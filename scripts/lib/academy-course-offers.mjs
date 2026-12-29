@@ -10,22 +10,36 @@ const ACADEMY_PRICING_LIB = path.resolve(
   '../../../Academy/alanranger-academy-assesment/lib/academy-pricing.js'
 );
 
+function fallbackPricing() {
+  const { publicPricingPayload } = require(ACADEMY_PRICING_LIB);
+  return publicPricingPayload(false);
+}
+
 export async function fetchAcademyPricing() {
   try {
     const res = await fetch(PRICING_URL, {
       cache: 'no-store',
       headers: { Accept: 'application/json' }
     });
-    if (res.ok) {
-      const ct = res.headers.get('content-type') || '';
-      if (ct.includes('application/json')) return res.json();
+    const ct = (res.headers.get('content-type') || '').toLowerCase();
+    if (res.ok && ct.includes('application/json')) {
+      const pricing = await res.json();
+      if (pricing?.monthly?.gbp != null) {
+        return { pricing, source: `API ${PRICING_URL}`, error: null };
+      }
+      return { pricing: fallbackPricing(), source: 'fallback academy-pricing.js', error: 'API JSON missing monthly.gbp' };
     }
-  } catch (_) { /* fall through */ }
-  try {
-    const { PRICING, publicPricingPayload } = require(ACADEMY_PRICING_LIB);
-    return publicPricingPayload(false);
-  } catch (_) {
-    return null;
+    return {
+      pricing: fallbackPricing(),
+      source: 'fallback academy-pricing.js',
+      error: res.ok ? `API content-type ${ct}` : `API HTTP ${res.status}`
+    };
+  } catch (err) {
+    try {
+      return { pricing: fallbackPricing(), source: 'fallback academy-pricing.js', error: err.message || String(err) };
+    } catch (fbErr) {
+      return { pricing: null, source: 'none', error: fbErr.message || String(fbErr) };
+    }
   }
 }
 
@@ -39,7 +53,7 @@ export function buildAcademyCourseOffers(pricing, pageUrl) {
     availability: 'https://schema.org/InStock',
     url: pageUrl
   };
-  return [
+  const offers = [
     {
       '@type': 'Offer',
       category: 'Free',
@@ -79,6 +93,10 @@ export function buildAcademyCourseOffers(pricing, pageUrl) {
       }
     }
   ];
+  if (offers.length !== 3 || !offers.some((o) => /monthly/i.test(o.name))) {
+    throw new Error('Course offers must include trial, monthly and annual');
+  }
+  return offers;
 }
 
 /** Config slice for LANDING_COURSE_PAGES (no hard-coded GBP). */
