@@ -230,7 +230,11 @@
     'photography-mentoring-online-assignments': { node: 'service', types: ['Service', 'Product'], offers: { plan: true }, reviews: 'photography-mentoring-online-assignments' },
     'gallery-image-portfolios': { node: 'schema', offers: { products: PRINTS, aggregate: true } },
     // The Service node becomes the Course afterwards (applyLandingCourseOverride takes its rating from the rated Service).
-    'free-online-photography-course': { node: 'service', reviews: 'free-online-photography-course' }
+    'free-online-photography-course': { node: 'service', reviews: 'free-online-photography-course' },
+    'professional-commercial-photographer-coventry': { node: 'service', reviews: 'professional-commercial-photographer-coventry' },
+    'property-photographer-coventry': { node: 'service', reviews: 'property-photographer-coventry' },
+    'corporate-photography-training': { node: 'service', reviews: 'corporate-photography-training' },
+    'hire-a-professional-photographer-in-coventry': { node: 'service', reviews: 'hire-a-professional-photographer-in-coventry' }
   };
   const MAX_LISTED_REVIEWS = 25;
   const pageSlug = (pageUrl) => String(pageUrl || '').replace(/\/+$/, '').split('/').pop() || 'home';

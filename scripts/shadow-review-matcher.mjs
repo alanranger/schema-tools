@@ -67,8 +67,9 @@ function bookingRows(raw) {
   return rows.filter((b) => b.client && /^\d{4}-\d\d-\d\d/.test(String(b.date || '')) && !NOT_EVIDENCE.test(b.label));
 }
 
-/** Transactions that say nothing about what was reviewed (memberships, plans, vouchers). */
-const NOT_EVIDENCE = /academy - membership|mentoring - monthly subscription|voucher|pick n mix|royalt|commission -|print sale/i;
+/** Transactions that say nothing about what was reviewed (memberships, plans, vouchers, prints). Commissions are real jobs. */
+const NOT_EVIDENCE = /academy - membership|mentoring - monthly subscription|voucher|pick n mix|royalt|print sale/i;
+export const isBookingEvidence = (label) => !NOT_EVIDENCE.test(String(label || ''));
 
 /** Same-family products (a disagreement inside a family is reported separately). */
 const FAMILIES = [

@@ -42,8 +42,16 @@ export const PLACES = [
   ['urban-architecture-photography-workshops-coventry', /urban|architect/]
 ];
 
+/** Booking Sheet commissions (no Squarespace Product URL) → service-page slug. */
+export const COMMISSIONS = [
+  ['professional-commercial-photographer-coventry', /commission - commercial|product shoot|packshot|commercial photograph/],
+  ['property-photographer-coventry', /commission - property|interior photograph|property photograph/],
+  ['corporate-photography-training', /commission - corporate|staff training|corporate photograph/]
+];
+
 /** Service words → product slug. A bare "beginner(s)" is deliberately absent. */
 export const SERVICES = [
+  ['professional-commercial-photographer-coventry', /commercial photograph|product shoot|packshot|product photograph/],
   ['lightroom-courses-for-beginners-coventry', /lightroom|editing course/],
   ['camera-sensor-clean', /sensor (clean|and mirror)|sensor clean|cleaned (my|the) sensor/],
   ['rps-mentoring-photography-course', /\brps\b|distinction|\blrps\b|\barps\b/],
@@ -74,6 +82,8 @@ export const match = (rules, text) => [...new Set(rules.filter(([, re]) => re.te
  */
 export function bookingLabelSlugs(label) {
   const text = String(label || '').toLowerCase();
+  const commission = COMMISSIONS.find(([, re]) => re.test(text));
+  if (commission) return [commission[0]];
   const place = PLACES.find(([, re]) => re.test(text));
   return place ? [place[0]] : match(SERVICES, text);
 }

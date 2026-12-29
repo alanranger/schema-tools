@@ -140,3 +140,13 @@ test('live selling: membership plan price from the page; no review source → no
   assert.ok(report.some((r) => /no genuine reviews/.test(r.source)));
   assert.deepEqual(L.applyLiveSelling([{ '@id': 'x' }], 'https://www.alanranger.com/home', {}), []);
 });
+
+test('commercial service landing takes reviews from the combined file by page slug', () => {
+  const rows = [{ product_slug: 'professional-commercial-photographer-coventry', rating_numeric: '5', reviewBody: 'Great set of pics for our new website', date: '2026-12-18', reviewer: 'Neil' }];
+  const g = [{ '@id': 'https://www.alanranger.com/professional-commercial-photographer-coventry#service', '@type': 'Service' }];
+  L.applyLiveSelling(g, 'https://www.alanranger.com/professional-commercial-photographer-coventry', {
+    html: '', year: 2026, products: () => null, reviews: (s) => rows.filter((r) => r.product_slug === s)
+  });
+  assert.equal(g[0].aggregateRating.reviewCount, 1);
+  assert.equal(g[0].review[0].author.name, 'Neil');
+});

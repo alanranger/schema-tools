@@ -5,7 +5,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { bookingLabelSlugs, match, outOfSeason, SERVICES } from './lib/review-matcher-rules.mjs';
-import { scoreReview, withSeason } from './shadow-review-matcher.mjs';
+import { scoreReview, withSeason, isBookingEvidence } from './shadow-review-matcher.mjs';
 
 const HEATHER = 'peak-district-heather-photography-workshop';
 
@@ -40,4 +40,16 @@ test('3. "Get off Auto", "beginners course", "evening class introducing the basi
     'An evening class introducing the basics', '3 hours of beginners photography with Alan']) {
     assert.deepEqual(match(SERVICES, text.toLowerCase()), ['beginners-photography-course'], text);
   }
+});
+
+test('4. Booking Sheet commercial product shoot (Neil) maps to the commercial service page', () => {
+  assert.equal(isBookingEvidence('Commission - Commercial / Product Shoot Product Shoot'), true);
+  assert.equal(isBookingEvidence('Academy - Membership'), false);
+  assert.deepEqual(bookingLabelSlugs('Commission - Commercial / Product Shoot Product Shoot'), ['professional-commercial-photographer-coventry']);
+  const r = scoreReview({
+    reviewer: 'Neil', date: '2026-12-18',
+    review: 'Alan was a pleasure to work with. Chemical resistant sinks are not the most interesting things to shoot, but Alan listened to what we needed and gave us a great set of pics for our new website.'
+  }, [{ client: 'Neil Emery (Simmons)', date: '2026-12-14', label: 'Commission - Commercial / Product Shoot Product Shoot', kind: 'txn' }]);
+  assert.equal(r.slug, 'professional-commercial-photographer-coventry');
+  assert.ok(r.score >= 0.6);
 });
