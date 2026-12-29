@@ -145,10 +145,36 @@ export function assertClean(repo, files = null) {
  * Stage `files` (and deletions already made on disk) in batches, commit once, push once.
  * Returns { commit, nothing, files } — commit is the new SHA (null when there was nothing to commit).
  */
+const COURSE_LANDING_JSON = 'free-online-photography-course_landing_schema.json';
+
+/** Refuse to publish the Academy course landing without a Monthly membership Offer. */
+export function assertCourseLandingMonthlyOffer(repo, files) {
+  const hit = files.map(normPath).find((f) => path.basename(f) === COURSE_LANDING_JSON);
+  if (!hit) return;
+  const abs = path.join(repo, hit);
+  if (!fs.existsSync(abs)) return;
+  let doc;
+  try {
+    doc = JSON.parse(fs.readFileSync(abs, 'utf8'));
+  } catch {
+    throw new Error(`Refused to publish ${hit}: landing JSON is not valid JSON`);
+  }
+  const graph = Array.isArray(doc['@graph']) ? doc['@graph'] : [doc];
+  const course = graph.find((n) => {
+    const t = n && n['@type'];
+    return t === 'Course' || (Array.isArray(t) && t.includes('Course'));
+  });
+  const list = Array.isArray(course?.offers) ? course.offers : (course?.offers ? [course.offers] : []);
+  if (!list.some((o) => /monthly/i.test(String(o?.name || '')))) {
+    throw new Error(`Refused to publish ${hit}: Course.offers has no Monthly membership. Close SchemaTools.exe and run npm run build:desktop so the packaged app uses the 3-offer builder.`);
+  }
+}
+
 export function commitAndPush({ repo, files, message, branch = 'main', push = true, expectExact = false, restoreOnAbort = false }) {
   ensureGitOnBranch(repo, branch);
   removeStaleGitIndexLock(repo);
   const targets = [...new Set(files.map(normPath))];
+  assertCourseLandingMonthlyOffer(repo, targets);
   for (let i = 0; i < targets.length; i += ADD_BATCH) {
     gitStep(repo, ['add', '-A', '--', ...targets.slice(i, i + ADD_BATCH)], `Stage files (batch ${i / ADD_BATCH + 1})`);
   }
