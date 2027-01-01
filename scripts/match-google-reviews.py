@@ -163,7 +163,7 @@ ALIASES = {
     'kerry': 'ireland-photography-workshops-dingle',
     'suffolk': 'suffolk-landscape-photography-workshops',
     'norfolk': 'landscape-photography-workshop-norfolk',
-    'snowdonia': 'landscape-photography-snowdonia-sat-7th-sun-8th-mar-2026',
+    'snowdonia': 'snowdonia-landscape-photography-sat-6-sun-7-mar-2027',
     'poppy fields': 'poppy-fields-photography-workshops',
     'urban architecture': 'urban-architecture-photography-workshops-coventry',
     'beginners': 'beginners-photography-course',

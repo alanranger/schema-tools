@@ -162,7 +162,7 @@ ALIASES = {
     'lrps': 'rps-mentoring-photography-course',
     'suffolk': 'suffolk-landscape-photography-workshops',
     'norfolk': 'landscape-photography-workshop-norfolk',
-    'snowdonia': 'landscape-photography-snowdonia-sat-7th-sun-8th-mar-2026',
+    'snowdonia': 'snowdonia-landscape-photography-sat-6-sun-7-mar-2027',
     'poppy fields': 'poppy-fields-photography-workshops',
     'sunflower shoot': 'sunflower-shoot',
     'brandon marsh': 'brandon-marsh-workshop',
